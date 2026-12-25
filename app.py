@@ -29,7 +29,7 @@ LANG = {
         "slider_label": "Số lượng phim AI gợi ý:",
         "empty_warning": "Không tìm thấy phim nào khớp hoàn toàn với tất cả tiêu chí bạn chọn. Hãy thử đổi Định dạng / Quốc gia / Năm sang 'Tất cả' nhé!",
         "result_header": "✨ Top {n} phim AI gợi ý phù hợp nhất với lựa chọn của bạn:",
-        "chart_title": "**Biểu đồ độ phù hợp theo AI (TF-IDF + Cosine Similarity):**",
+        "chart_title": "**Biểu đồ độ phù hợp theo AI (Tần suất từ TF-IDF + Độ tương đồng Cosine):**",
         "missing_file": "❌ Chưa tìm thấy file `netflix_titles.csv` trong thư mục dự án!",
         "translating_msg": "Đang dịch tên phim và mô tả sang Tiếng Việt...",
         "col_title": "Tên phim",
@@ -199,7 +199,7 @@ def translate_en_to_vi(text):
     except Exception:
         return text
 
-# CSS tùy chỉnh giao diện thanh lọc ngang
+# CSS tùy chỉnh giao diện thanh lọc ngang & bảng tự xuống dòng
 st.markdown("""
     <style>
     div[data-baseweb="select"] > div {
@@ -220,6 +220,29 @@ st.markdown("""
     .stButton > button:hover {
         background-color: #e50914;
         color: white;
+    }
+    .movie-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+    }
+    .movie-table th {
+        background-color: #2c2f33;
+        color: white;
+        padding: 10px;
+        text-align: left;
+        border: 1px solid #444;
+    }
+    .movie-table td {
+        padding: 10px;
+        border: 1px solid #444;
+        vertical-align: top;
+        white-space: normal;
+        word-wrap: break-word;
+    }
+    .movie-table td:last-child {
+        min-width: 300px;
+        max-width: 500px;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -413,8 +436,14 @@ if btn_recommend:
             "score": t["col_score"],
             "desc_display": t["col_desc"]
         })
-        st.dataframe(display_df, width="stretch", hide_index=True)
 
+        # Hiển thị bảng dạng HTML để tự động xuống dòng, đọc trọn vẹn phần mô tả
+        st.markdown(
+            display_df.to_html(index=False, classes="movie-table", escape=False),
+            unsafe_allow_html=True
+        )
+
+        st.write("")
         st.write(t["chart_title"])
         chart_data = display_df.set_index(t["col_title"])[t["col_score"]]
         st.bar_chart(chart_data)
