@@ -183,21 +183,49 @@ def translate_country_str(country_str, lang):
     parts = [c.strip() for c in str(country_str).split(",") if c.strip()]
     return ", ".join([COUNTRY_VI.get(p, p) for p in parts])
 
-# Hàm dịch văn bản (Tên phim / Mô tả) sang Tiếng Việt (có cache để không phải dịch lại lần 2)
-@st.cache_data(show_spinner=False)
+# Hàm dịch văn bản (Tên phim / Mô tả) có 2 lớp dự phòng (MyMemory -> Google Translate)
 def translate_en_to_vi(text):
     if not text or not str(text).strip():
         return text
+
+    text_str = str(text).strip()
+
+    # Dùng session_state để chỉ cache những câu dịch THÀNH CÔNG (không cache lỗi)
+    if "trans_cache" not in st.session_state:
+        st.session_state["trans_cache"] = {}
+
+    if text_str in st.session_state["trans_cache"]:
+        return st.session_state["trans_cache"][text_str]
+
+    q = urllib.parse.quote(text_str)
+
+    # Lớp 1: MyMemory Translate API (ổn định hơn trên Streamlit Cloud)
     try:
-        q = urllib.parse.quote(str(text))
-        url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q={q}"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            translated = "".join(item[0] for item in data[0] if item[0])
-            return translated
+        url1 = f"https://api.mymemory.translated.net/get?q={q}&langpair=en|vi"
+        req1 = urllib.request.Request(url1, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req1, timeout=6) as resp:
+            data1 = json.loads(resp.read().decode("utf-8"))
+            translated = data1.get("responseData", {}).get("translatedText", "")
+            if translated and "MYMEMORY WARNING" not in translated.upper():
+                st.session_state["trans_cache"][text_str] = translated
+                return translated
     except Exception:
-        return text
+        pass
+
+    # Lớp 2: Google Translate endpoint (dự phòng)
+    try:
+        url2 = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q={q}"
+        req2 = urllib.request.Request(url2, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req2, timeout=6) as resp:
+            data2 = json.loads(resp.read().decode("utf-8"))
+            translated = "".join(item[0] for item in data2[0] if item[0])
+            if translated:
+                st.session_state["trans_cache"][text_str] = translated
+                return translated
+    except Exception:
+        pass
+
+    return text_str
 
 # CSS tùy chỉnh giao diện thanh lọc ngang & bảng tự xuống dòng
 st.markdown("""
